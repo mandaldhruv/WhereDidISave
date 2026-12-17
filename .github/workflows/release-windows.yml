@@ -1,0 +1,95 @@
+name: Publish Windows installer
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify release version
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'The release tag must match the Tauri version.' }
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($packageVersion -ne $version) { throw 'The npm and Tauri versions must match.' }
+      - run: npm ci
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build Windows NSIS installer
+        run: npm run tauri build -- --bundles nsis
+      - name: Prepare release assets
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $installers = @(Get-ChildItem src-tauri/target/release/bundle/nsis -File -Filter '*-setup.exe')
+          if ($installers.Count -ne 1) { throw "Expected one Windows setup executable, found $($installers.Count)." }
+          $assets = New-Item -ItemType Directory -Path release-assets -Force
+          $name = "WhereDidISave-$version-windows-x64-setup.exe"
+          $installer = Join-Path $assets.FullName $name
+          Copy-Item -LiteralPath $installers[0].FullName -Destination $installer
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -LiteralPath "$installer.sha256" -Encoding ascii
+          "INSTALLER_PATH=$installer" >> $env:GITHUB_ENV
+          "CHECKSUM_PATH=$installer.sha256" >> $env:GITHUB_ENV
+      - name: Smoke test silent installation and launch
+        shell: pwsh
+        run: |
+          $directory = Join-Path $env:RUNNER_TEMP 'WhereDidISaveSmoke'
+          $setup = Start-Process -FilePath $env:INSTALLER_PATH -ArgumentList '/S', "/D=$directory" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer returned exit code $($setup.ExitCode)." }
+          $app = Get-ChildItem -LiteralPath $directory -File -Filter '*.exe' | Where-Object { $_.Name -notlike '*uninstall*' } | Select-Object -First 1
+          if (-not $app) { throw 'The installed application executable was not found.' }
+          $application = Start-Process -FilePath $app.FullName -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            $application.Refresh()
+            if ($application.HasExited) { throw "The installed app exited during startup (code $($application.ExitCode))." }
+            Write-Host 'Installer completed and installed application launched.'
+          } finally {
+            if (-not $application.HasExited) { Stop-Process -Id $application.Id }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WhereDidISave-Windows-x64
+          path: release-assets/*
+          if-no-files-found: error
+      - name: Publish GitHub prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $notes = @'
+          ## Windows development preview
+
+          Download the Windows x64 setup executable below, run it, and open WhereDidISave from the Start menu. WebView2 is required and the installer can acquire it if missing.
+
+          - Preview organization by type, date, source and detected category.
+          - Select files or folders before applying moves, and undo completed runs from history.
+          - Search the local index and configure custom rules and optional scheduled organization.
+
+          This is an unsigned prerelease. Windows may identify the publisher as unknown. Start with copied sample files until you are comfortable with the organizer. Full natural-language search and larger-scale qualification remain on the roadmap.
+
+          The SHA-256 file accompanies the installer for integrity checking.
+          '@
+          $notesFile = Join-Path $env:RUNNER_TEMP 'where-did-i-save-release-notes.md'
+          $notes | Set-Content -LiteralPath $notesFile -Encoding utf8
+          gh release create $tag $env:INSTALLER_PATH $env:CHECKSUM_PATH --verify-tag --prerelease --title "WhereDidISave $tag - Windows preview" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release publication failed.' }
