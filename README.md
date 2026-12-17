@@ -14,11 +14,15 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-2e8b57)](CONTRIBUTING.md)
 
+[![Download Windows installer (.exe)](https://img.shields.io/badge/Download_for_Windows-64--bit_EXE-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/mandaldhruv/WhereDidISave/releases/download/v0.1.0/WhereDidISave-0.1.0-windows-x64-setup.exe)
+
+**Windows 10/11 (x64) · v0.1.0 preview · 2.9 MB** · [Release notes](https://github.com/mandaldhruv/WhereDidISave/releases/tag/v0.1.0)
+
 [Features](#features) · [Installation](#installation) · [User guide](docs/user-guide.md) · [Roadmap](#roadmap) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
-> **Development preview** · Version 0.1.0 targets Windows and macOS. Native regression tests have passed on both platforms. The Windows x64 preview installer is distributed through [GitHub Releases](https://github.com/mandaldhruv/WhereDidISave/releases) once packaging and installation checks pass. Start with a disposable folder containing copies of sample files.
+> **Development preview** · Version 0.1.0 targets Windows and macOS. Native regression tests have passed on both platforms, and the Windows installer passed installation and launch checks. Start with a disposable folder containing copies of sample files.
 
 ## Table of contents
 
@@ -118,11 +122,22 @@ Metadata can be missing, stripped or misleading. Source labels based on path hin
 
 ## Installation
 
-### Download
+### Download and install on Windows
 
-For Windows 10/11 (64-bit), visit [GitHub Releases](https://github.com/mandaldhruv/WhereDidISave/releases) and select the Windows preview release. Download its `WhereDidISave-0.1.0-windows-x64-setup.exe` asset, then run the installer and open **WhereDidISave** from the Start menu. The preview is unsigned, so Windows may show an unknown-publisher prompt. An accompanying `.sha256` file contains the installer checksum.
+**[⬇ Download WhereDidISave for Windows (.exe)](https://github.com/mandaldhruv/WhereDidISave/releases/download/v0.1.0/WhereDidISave-0.1.0-windows-x64-setup.exe)**
 
-Node.js, Rust and C++ build tools are only required when building the app from source. The installer uses WebView2, which Windows 11 includes and the installer can acquire if missing. The macOS installer is planned.
+| | Details |
+| --- | --- |
+| Version | v0.1.0 (development preview) |
+| Supported platform | Windows 10/11, 64-bit (x64) |
+| Download size | 2.9 MB |
+| Installer integrity | [SHA-256 checksum](https://github.com/mandaldhruv/WhereDidISave/releases/download/v0.1.0/WhereDidISave-0.1.0-windows-x64-setup.exe.sha256) |
+
+1. Click the download link above to save the `.exe` setup file.
+2. Double-click `WhereDidISave-0.1.0-windows-x64-setup.exe` and follow the installer prompts.
+3. Open **WhereDidISave** from the Windows Start menu.
+
+**No development tools are required to install the app.** The installer uses WebView2, which Windows 11 includes and the installer can acquire if missing. The preview is unsigned, so Windows may show an unknown-publisher prompt. See [all releases](https://github.com/mandaldhruv/WhereDidISave/releases) for version history. The macOS installer is planned.
 
 ### Build from source
 
