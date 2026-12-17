@@ -33,24 +33,32 @@ pub fn file_type(path: &Path) -> &'static str {
 }
 
 pub fn source(path: &Path) -> (String, Option<String>) {
-    let name = path.to_string_lossy().to_lowercase();
-    for (needle, source) in [
-        ("whatsapp", "WhatsApp"),
-        ("telegram", "Telegram"),
-        ("airdrop", "AirDrop"),
-        ("screenshots", "Screenshots"),
-        ("screenshot", "Screenshots"),
-        ("outlook", "Email"),
-        ("mail attachments", "Email"),
-        ("chrome", "Chrome"),
-        ("slack", "Slack"),
-        ("discord", "Discord"),
-        ("teams", "Teams"),
-    ] {
-        if name.contains(needle) {
-            return (source.into(), None);
-        }
-    }
+    let hint = path.parent().and_then(|parent| {
+        parent.components().rev().find_map(|component| {
+            let folder = component.as_os_str().to_string_lossy().to_lowercase();
+            match folder.as_str() {
+                "whatsapp" | "whatsapp desktop" | "whatsapp documents" | "whatsapp images"
+                | "whatsapp video" => Some("WhatsApp"),
+                "telegram" | "telegram desktop" => Some("Telegram"),
+                "airdrop" => Some("AirDrop"),
+                "screenshots" => Some("Screenshots"),
+                "outlook" | "mail attachments" => Some("Email"),
+                "chrome" | "google chrome" => Some("Chrome"),
+                "slack" => Some("Slack"),
+                "discord" => Some("Discord"),
+                "teams" | "microsoft teams" => Some("Teams"),
+                _ => None,
+            }
+        })
+    });
+    let screenshot = path.file_name().is_some_and(|name| {
+        let name = name.to_string_lossy().to_lowercase();
+        (name.starts_with("screenshot ")
+            || name.starts_with("screen shot ")
+            || name.starts_with("screenshot_"))
+            && file_type(path) == "Images"
+    });
+    let hint = hint.or(screenshot.then_some("Screenshots"));
     #[cfg(windows)]
     {
         use std::ffi::OsString;
@@ -62,30 +70,47 @@ pub fn source(path: &Path) -> (String, Option<String>) {
                 .find_map(|line| line.strip_prefix("ReferrerUrl="))
                 .or_else(|| data.lines().find_map(|line| line.strip_prefix("HostUrl=")));
             if let Some(url) = url {
-                return ("Web download".into(), Some(url.trim().into()));
+                return (
+                    hint.unwrap_or("Web download").into(),
+                    Some(url.trim().into()),
+                );
             }
         }
     }
     #[cfg(target_os = "macos")]
     {
-        if let Ok(result) = std::process::Command::new("/usr/bin/xattr")
-            .args(["-p", "com.apple.quarantine"])
-            .arg(path)
-            .output()
-        {
-            if result.status.success() {
-                let record = String::from_utf8_lossy(&result.stdout);
+        use std::{ffi::CString, os::unix::ffi::OsStrExt};
+        if let Ok(native) = CString::new(path.as_os_str().as_bytes()) {
+            let mut buffer = [0u8; 4096];
+            let len = unsafe {
+                libc::getxattr(
+                    native.as_ptr(),
+                    c"com.apple.quarantine".as_ptr(),
+                    buffer.as_mut_ptr().cast(),
+                    buffer.len(),
+                    0,
+                    0,
+                )
+            };
+            if len > 0 && len as usize <= buffer.len() {
+                let record = String::from_utf8_lossy(&buffer[..len as usize]);
                 if let Some(app) = record
                     .split(';')
                     .nth(2)
                     .filter(|app| !app.trim().is_empty())
                 {
-                    return (app.trim().into(), None);
+                    let source = match app.trim().to_lowercase().as_str() {
+                        "google chrome" => "Chrome",
+                        "microsoft outlook" | "mail" | "apple mail" => "Email",
+                        "telegram desktop" => "Telegram",
+                        _ => app.trim(),
+                    };
+                    return (source.into(), None);
                 }
             }
         }
     }
-    ("Unknown source".into(), None)
+    (hint.unwrap_or("Unknown source").into(), None)
 }
 
 pub fn category(path: &Path) -> String {

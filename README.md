@@ -112,7 +112,7 @@ The React frontend calls Rust through Tauri. The backend enumerates the selected
 | Platform | Current implementation |
 | --- | --- |
 | Windows | Reads the `Zone.Identifier` alternate data stream when accessible and selects `ReferrerUrl` or `HostUrl` if available. Recognizable path hints are also considered. A web URL alone does not identify the downloading browser. |
-| macOS | Reads the downloading application from the `com.apple.quarantine` attribute via the system `xattr` utility when present. Recognizable path hints are also considered. Other download metadata, such as `kMDItemWhereFroms`, is planned. |
+| macOS | Reads the downloading application from the `com.apple.quarantine` extended attribute when present. Recognizable app-directory hints are also considered. Other download metadata, such as `kMDItemWhereFroms`, is planned. |
 
 Metadata can be missing, stripped or misleading. Source labels based on path hints are heuristics, and the app displays `Unknown source` when it finds no available cue. Sender names are generally unavailable. Source detection is currently performed during scans, and external moves or renames are not continuously tracked.
 

@@ -7,6 +7,68 @@ use crate::{
 use std::{collections::HashSet, fs, path::Path, time::SystemTime};
 
 #[test]
+fn filename_mentions_do_not_create_application_provenance() {
+    assert_eq!(
+        classify::source(Path::new("Downloads/Chrome overview.pdf")).0,
+        "Unknown source"
+    );
+    assert_eq!(
+        classify::source(Path::new("Downloads/Telegram Desktop/report.pdf")).0,
+        "Telegram"
+    );
+    assert_eq!(
+        classify::source(Path::new("Downloads/Screenshot 2026.png")).0,
+        "Screenshots"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_zone_identifier_retains_url_with_folder_hint() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("Chrome");
+    fs::create_dir(&folder).unwrap();
+    let file = folder.join("sample.pdf");
+    fs::write(&file, b"sample").unwrap();
+    let mut stream = file.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    fs::write(
+        stream,
+        b"[ZoneTransfer]\nZoneId=3\nReferrerUrl=https://example.com/download\n",
+    )
+    .unwrap();
+    assert_eq!(
+        classify::source(&file),
+        ("Chrome".into(), Some("https://example.com/download".into()))
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_quarantine_reads_downloading_application() {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("sample.pdf");
+    fs::write(&file, b"sample").unwrap();
+    let path = CString::new(file.as_os_str().as_bytes()).unwrap();
+    let value = b"0081;00000000;Google Chrome;example";
+    assert_eq!(
+        unsafe {
+            libc::setxattr(
+                path.as_ptr(),
+                c"com.apple.quarantine".as_ptr(),
+                value.as_ptr().cast(),
+                value.len(),
+                0,
+                0,
+            )
+        },
+        0
+    );
+    assert_eq!(classify::source(&file).0, "Chrome");
+}
+
+#[test]
 fn preview_parent_category_includes_descendants_only() {
     let temp = tempfile::tempdir().unwrap();
     let db = db::open(&temp.path().join("plans.sqlite")).unwrap();
