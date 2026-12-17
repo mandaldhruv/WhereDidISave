@@ -4,6 +4,8 @@ All notable changes to WhereDidISave will be documented here. The format is base
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
 ### Added
 
 - Initial Tauri v2, React and TypeScript development shell.
@@ -14,6 +16,7 @@ All notable changes to WhereDidISave will be documented here. The format is base
 - Rust regression tests covering rules, conflicts, locks, project folders and undo provenance.
 - Nested destination folder review with selection of entire branches, and a regression test for ancestor category filtering.
 - Windows and macOS CI workflow for the frontend build and native Rust regression tests.
+- Automated Windows x64 NSIS installer packaging, install-and-launch smoke test and GitHub prerelease publication with a SHA-256 checksum.
 - Project documentation, contribution guidelines, license and GitHub templates.
 
 ### Changed
@@ -28,6 +31,7 @@ All notable changes to WhereDidISave will be documented here. The format is base
 
 ### Known limitations
 
-- The initial native regression suite passed on Windows CI. macOS qualification, complete application end-to-end checks, performance benchmarking, release packaging, live background indexing, richer content extraction and natural-language query parsing remain pending.
+- The native regression suite passed on Windows and macOS CI. Full end-to-end qualification, performance benchmarking, signed installation packages, macOS release packaging, live background indexing, richer content extraction and natural-language query parsing remain pending.
 
-[Unreleased]: https://github.com/mandaldhruv/WhereDidISave/commits/main
+[Unreleased]: https://github.com/mandaldhruv/WhereDidISave/compare/v0.1.0...main
+[0.1.0]: https://github.com/mandaldhruv/WhereDidISave/releases/tag/v0.1.0

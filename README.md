@@ -18,7 +18,7 @@
 
 </div>
 
-> **Development preview** · Version 0.1.0 targets Windows and macOS. Platform builds and real-world safety checks are still pending. Start with a disposable folder containing copies of sample files. Published installers will appear on the [Releases page](https://github.com/mandaldhruv/WhereDidISave/releases) when available.
+> **Development preview** · Version 0.1.0 targets Windows and macOS. Native regression tests have passed on both platforms. The Windows x64 preview installer is distributed through [GitHub Releases](https://github.com/mandaldhruv/WhereDidISave/releases) once packaging and installation checks pass. Start with a disposable folder containing copies of sample files.
 
 ## Table of contents
 
@@ -120,7 +120,9 @@ Metadata can be missing, stripped or misleading. Source labels based on path hin
 
 ### Download
 
-Visit [GitHub Releases](https://github.com/mandaldhruv/WhereDidISave/releases) for future installers. Until a release is published, use the development build below. Download installers only from trusted release sources.
+For Windows 10/11 (64-bit), visit [GitHub Releases](https://github.com/mandaldhruv/WhereDidISave/releases) and select the Windows preview release. Download its `WhereDidISave-0.1.0-windows-x64-setup.exe` asset, then run the installer and open **WhereDidISave** from the Start menu. The preview is unsigned, so Windows may show an unknown-publisher prompt. An accompanying `.sha256` file contains the installer checksum.
+
+Node.js, Rust and C++ build tools are only required when building the app from source. The installer uses WebView2, which Windows 11 includes and the installer can acquire if missing. The macOS installer is planned.
 
 ### Build from source
 
@@ -152,7 +154,7 @@ Generate a local platform bundle:
 npm run tauri build
 ```
 
-Bundle output is under `src-tauri/target/release/bundle/` by default. Build on the target operating system. Code signing, notarization and release automation are still on the roadmap.
+Bundle output is under `src-tauri/target/release/bundle/` by default. Build on the target operating system. The Windows release workflow tests the Rust code, creates the unsigned NSIS setup executable, smoke-tests installation and launch, and publishes the installer as a GitHub prerelease. Code signing and macOS release packaging are still on the roadmap.
 
 ## Quick start
 
@@ -230,7 +232,8 @@ Development checkboxes describe code present in the repository. Native testing a
 - [ ] Offline natural-language query parser, ranking, typo tolerance and optional local Ollama integration
 - [ ] Global search hotkey, result actions, timeline, filter sidebar, tray, themes and onboarding
 - [ ] In-app data export/deletion, optional encryption and launch-at-login
-- [ ] Signed Windows/macOS installers, automated CI releases and screenshots
+- [x] Automated Windows x64 preview installer release workflow
+- [ ] Signed Windows/macOS installers, macOS release packaging and screenshots
 
 ## FAQ
 
