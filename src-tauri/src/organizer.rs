@@ -285,7 +285,7 @@ pub fn page(
     offset: u64,
     limit: u64,
 ) -> Result<Vec<Planned>> {
-    let mut stmt=db.prepare("SELECT id,source,destination,category,size FROM planned WHERE plan_id=?1 AND (?2='' OR category=?2) ORDER BY category,id LIMIT ?3 OFFSET ?4").map_err(|e|e.to_string())?;
+    let mut stmt=db.prepare("SELECT id,source,destination,category,size FROM planned WHERE plan_id=?1 AND (?2='' OR category=?2 OR substr(category,1,length(?2)+1)=?2||'/') ORDER BY category,id LIMIT ?3 OFFSET ?4").map_err(|e|e.to_string())?;
     let rows = stmt
         .query_map(params![plan, category, limit.min(500), offset], |r| {
             Ok(Planned {

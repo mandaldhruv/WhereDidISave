@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -8,7 +14,6 @@ import {
   ChevronDown,
   ChevronRight,
   CircleCheck,
-  Clock3,
   Download,
   File,
   Folder,
@@ -130,6 +135,35 @@ const count = (n: number) => n.toLocaleString();
 const errorMessage = (e: unknown) =>
   typeof e === "string" ? e : e instanceof Error ? e.message : String(e);
 
+type FolderNode = {
+  path: string;
+  name: string;
+  depth: number;
+  files: number;
+  categories: string[];
+};
+
+function destinationTree(categories: Summary["categories"]): FolderNode[] {
+  const nodes = new Map<string, FolderNode>();
+  for (const [category, info] of Object.entries(categories)) {
+    const parts = category.split("/");
+    parts.forEach((part, depth) => {
+      const path = parts.slice(0, depth + 1).join("/");
+      const node = nodes.get(path) ?? {
+        path,
+        name: part,
+        depth,
+        files: 0,
+        categories: [],
+      };
+      node.files += info.files;
+      node.categories.push(category);
+      nodes.set(path, node);
+    });
+  }
+  return [...nodes.values()].sort((a, b) => a.path.localeCompare(b.path));
+}
+
 function App() {
   const [tab, setTab] = useState("Organize");
   const [folder, setFolder] = useState("");
@@ -162,6 +196,8 @@ function App() {
   const [dataPath, setDataPath] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [watchFolder, setWatchFolder] = useState("");
+  const lastPlan = useRef<string | undefined>(undefined);
+  const lastError = useRef<string | undefined>(undefined);
   const busy = ["scanning", "applying", "undoing"].includes(status.stage);
   const call = useCallback(
     async <T,>(command: string, args?: Record<string, unknown>) => {
@@ -198,19 +234,18 @@ function App() {
         const next = await invoke<Status>("progress");
         if (!active) return;
         setStatus(next);
-        if (next.summary)
-          setSummary((previous) => {
-            if (previous?.planId !== next.summary!.planId) {
-              setExcluded(new Set());
-              setExcludedCategories(new Set());
-              setExcludedSizes(new Map());
-              setCategory("");
-              setOffset(0);
-              return next.summary;
-            }
-            return previous;
-          });
-        if (next.error) setError(next.error);
+        if (next.summary && lastPlan.current !== next.summary.planId) {
+          lastPlan.current = next.summary.planId;
+          setSummary(next.summary);
+          setExcluded(new Set());
+          setExcludedCategories(new Set());
+          setExcludedSizes(new Map());
+          setCategory("");
+          setOffset(0);
+        }
+        if (next.error && next.error !== lastError.current)
+          setError(next.error);
+        lastError.current = next.error;
       } catch (e) {
         if (active) setError(errorMessage(e));
       }
@@ -350,16 +385,21 @@ function App() {
       new Map(prev).set(row.id, { size: row.size, category: row.category }),
     );
   };
-  const toggleCategory = (key: string) =>
+  const toggleCategories = (keys: string[]) =>
     setExcludedCategories((prev) => {
       const next = new Set(prev);
-      next.has(key) ? next.delete(key) : next.add(key);
+      const allExcluded = keys.every((key) => prev.has(key));
+      keys.forEach((key) => (allExcluded ? next.delete(key) : next.add(key)));
       return next;
     });
   const reviewing = Boolean(summary && status.stage === "review");
   const completed = ["complete", "undone"].includes(status.stage);
+  const tree = useMemo(
+    () => destinationTree(summary?.categories ?? {}),
+    [summary],
+  );
   const totalRows = category
-    ? summary?.categories[category]?.files || 0
+    ? tree.find((node) => node.path === category)?.files || 0
     : summary?.files || 0;
 
   return (
@@ -585,28 +625,43 @@ function App() {
                         <span>All files</span>
                         <small>{count(summary.files)}</small>
                       </button>
-                      {Object.entries(summary.categories).map(([key, info]) => (
+                      {tree.map((node) => (
                         <div
-                          key={key}
+                          key={node.path}
                           className={
-                            "tree-row " + (category === key ? "chosen" : "")
+                            "tree-row " +
+                            (category === node.path ? "chosen" : "")
                           }
+                          style={{ paddingLeft: 8 + node.depth * 13 }}
                         >
                           <input
                             type="checkbox"
-                            aria-label={`Include ${key}`}
-                            checked={!excludedCategories.has(key)}
-                            onChange={() => toggleCategory(key)}
+                            aria-label={`Include ${node.path}`}
+                            checked={node.categories.every(
+                              (key) => !excludedCategories.has(key),
+                            )}
+                            ref={(input) => {
+                              if (input)
+                                input.indeterminate =
+                                  node.categories.some((key) =>
+                                    excludedCategories.has(key),
+                                  ) &&
+                                  node.categories.some(
+                                    (key) => !excludedCategories.has(key),
+                                  );
+                            }}
+                            onChange={() => toggleCategories(node.categories)}
                           />
                           <button
                             onClick={() => {
-                              setCategory(key);
+                              setCategory(node.path);
                               setOffset(0);
                             }}
+                            title={node.path}
                           >
                             <Folder size={16} />
-                            <span>{key}</span>
-                            <small>{count(info.files)}</small>
+                            <span>{node.name}</span>
+                            <small>{count(node.files)}</small>
                           </button>
                         </div>
                       ))}

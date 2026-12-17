@@ -7,6 +7,41 @@ use crate::{
 use std::{collections::HashSet, fs, path::Path, time::SystemTime};
 
 #[test]
+fn preview_parent_category_includes_descendants_only() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = db::open(&temp.path().join("plans.sqlite")).unwrap();
+    db.execute(
+        "INSERT INTO plans(id,root,options) VALUES('plan','root','{}')",
+        [],
+    )
+    .unwrap();
+    for category in [
+        "PDFs/2026/November",
+        "PDFs/2026/December",
+        "PDFs/2025",
+        "PDFsExtra",
+    ] {
+        db.execute("INSERT INTO planned(plan_id,source,destination,category,size,modified) VALUES('plan','source','destination',?1,1,0)", [category]).unwrap();
+    }
+    assert_eq!(
+        organizer::page(&db, "plan", "PDFs/2026", 0, 100)
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        organizer::page(&db, "plan", "PDFs", 0, 100).unwrap().len(),
+        3
+    );
+    assert_eq!(
+        organizer::page(&db, "plan", "PDFsExtra", 0, 100)
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
 fn rule_engine_matches_both_conditions_and_uses_first_match() {
     let options = Options {
         mode: "smart".into(),
