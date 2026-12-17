@@ -170,6 +170,39 @@ fn project_detection_recognizes_manifests_and_solution_files() {
 }
 
 #[test]
+fn home_manifest_does_not_block_personal_folders() {
+    let temp = tempfile::tempdir().unwrap();
+    let home = temp.path().join("Home");
+    let downloads = home.join("Downloads");
+    let ordinary_folder = downloads.join("Mobile Devices");
+    fs::create_dir_all(&ordinary_folder).unwrap();
+    fs::write(home.join("package.json"), b"{}").unwrap();
+
+    assert_eq!(safety::project_ancestor(&downloads, Some(&home)), None);
+    assert_eq!(
+        safety::project_ancestor(&ordinary_folder, Some(&home)),
+        None
+    );
+    assert_eq!(
+        safety::project_ancestor(&home, Some(&home)),
+        Some(home.as_path())
+    );
+
+    let project = downloads.join("Project");
+    let source = project.join("src");
+    fs::create_dir_all(&source).unwrap();
+    fs::write(project.join("package.json"), b"{}").unwrap();
+    assert_eq!(
+        safety::project_ancestor(&project, Some(&home)),
+        Some(project.as_path())
+    );
+    assert_eq!(
+        safety::project_ancestor(&source, Some(&home)),
+        Some(project.as_path())
+    );
+}
+
+#[test]
 fn locked_file_is_detected() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("locked.txt");

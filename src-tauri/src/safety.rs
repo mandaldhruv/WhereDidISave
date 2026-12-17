@@ -111,23 +111,36 @@ pub fn hidden(path: &Path, meta: &fs::Metadata) -> bool {
 
 pub fn root(path: &Path) -> Result<PathBuf, String> {
     let path = fs::canonicalize(path).map_err(|e| e.to_string())?;
-    if !path.is_dir()
-        || path.parent().is_none()
-        || protected(&path)
-        || path.ancestors().any(|p| {
-            p.parent().is_some()
-                && (project(p)
-                    || fs::symlink_metadata(p)
-                        .map(|m| hidden(p, &m))
-                        .unwrap_or(true))
-        })
-    {
-        return Err(
-            "Choose a regular folder outside system, application, hidden, and project directories."
-                .into(),
-        );
+    if !path.is_dir() || path.parent().is_none() || protected(&path) {
+        return Err("Choose a regular folder outside system and application directories.".into());
+    }
+    if path.ancestors().any(|p| {
+        p.parent().is_some()
+            && fs::symlink_metadata(p)
+                .map(|m| hidden(p, &m))
+                .unwrap_or(true)
+    }) {
+        return Err("The folder or one of its parents is hidden or inaccessible.".into());
+    }
+    let home = dirs::home_dir().and_then(|directory| fs::canonicalize(directory).ok());
+    if let Some(directory) = project_ancestor(&path, home.as_deref()) {
+        return Err(format!(
+            "Project folder detected: {}. Choose a folder outside that project.",
+            directory.display()
+        ));
     }
     Ok(path)
+}
+
+pub(crate) fn project_ancestor<'a>(path: &'a Path, home: Option<&Path>) -> Option<&'a Path> {
+    // A manifest directly in a user's home directory must not classify all
+    // personal folders as part of a project. The selected folder and any
+    // project directories nested inside the home are still protected.
+    path.ancestors()
+        .take_while(|ancestor| {
+            ancestor.parent().is_some() && (Some(*ancestor) != home || *ancestor == path)
+        })
+        .find(|ancestor| project(ancestor))
 }
 
 pub fn relative_destination(value: &str) -> Result<PathBuf, String> {
