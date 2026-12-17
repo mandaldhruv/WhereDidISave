@@ -84,6 +84,7 @@ jobs:
           - Preview organization by type, date, source and detected category.
           - Select files or folders before applying moves, and undo completed runs from history.
           - Search the local index and configure custom rules and optional scheduled organization.
+          - Personal folders remain available when a project manifest exists directly in the user's home directory; actual nested projects remain protected.
 
           This is an unsigned prerelease. Windows may identify the publisher as unknown. Start with copied sample files until you are comfortable with the organizer. Full natural-language search and larger-scale qualification remain on the roadmap.
 

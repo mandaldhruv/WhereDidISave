@@ -4,6 +4,13 @@ All notable changes to WhereDidISave will be documented here. The format is base
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
+### Fixed
+
+- Personal folders such as Downloads can be scanned when a project manifest exists directly in the user's home directory. Actual project folders within the home directory remain protected.
+- Folder safety errors now distinguish protected, hidden or inaccessible, and project directories to explain why a scan is blocked.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added
@@ -34,5 +41,6 @@ All notable changes to WhereDidISave will be documented here. The format is base
 
 - The native regression suite passed on Windows and macOS CI. Full end-to-end qualification, performance benchmarking, developer-verified code signing, Apple notarization, live background indexing, richer content extraction and natural-language query parsing remain pending.
 
-[Unreleased]: https://github.com/mandaldhruv/WhereDidISave/compare/v0.1.0...main
+[Unreleased]: https://github.com/mandaldhruv/WhereDidISave/compare/v0.1.1...main
+[0.1.1]: https://github.com/mandaldhruv/WhereDidISave/releases/tag/v0.1.1
 [0.1.0]: https://github.com/mandaldhruv/WhereDidISave/releases/tag/v0.1.0
